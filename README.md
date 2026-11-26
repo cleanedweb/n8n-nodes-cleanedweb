@@ -1,4 +1,8 @@
+<p align="center"><img src="https://cleanedweb.com/assets/logo.png" width="72" alt="CleanedWeb"></p>
+
 # n8n-nodes-cleanedweb
+
+[![npm](https://img.shields.io/npm/v/n8n-nodes-cleanedweb)](https://www.npmjs.com/package/n8n-nodes-cleanedweb) [![n8n Cloud: verified](https://img.shields.io/badge/n8n%20Cloud-verified-ea4b71)](https://www.npmjs.com/package/n8n-nodes-cleanedweb) [![CI](https://github.com/cleanedweb/n8n-nodes-cleanedweb/actions/workflows/ci.yml/badge.svg)](https://github.com/cleanedweb/n8n-nodes-cleanedweb/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/cleanedweb/n8n-nodes-cleanedweb/blob/main/LICENSE)
 
 This is an n8n community node for [CleanedWeb](https://cleanedweb.com/?utm_source=github&utm_medium=n8n-nodes-cleanedweb). It lets you run CleanedWeb's maintained REST APIs from n8n workflows and AI agents.
 
