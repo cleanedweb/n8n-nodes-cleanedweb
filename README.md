@@ -4,9 +4,18 @@
 
 [![npm](https://img.shields.io/npm/v/n8n-nodes-cleanedweb)](https://www.npmjs.com/package/n8n-nodes-cleanedweb) [![n8n Cloud: verified](https://img.shields.io/badge/n8n%20Cloud-verified-ea4b71)](https://www.npmjs.com/package/n8n-nodes-cleanedweb) [![CI](https://github.com/cleanedweb/n8n-nodes-cleanedweb/actions/workflows/ci.yml/badge.svg)](https://github.com/cleanedweb/n8n-nodes-cleanedweb/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/cleanedweb/n8n-nodes-cleanedweb/blob/main/LICENSE)
 
-This is an n8n community node for [CleanedWeb](https://cleanedweb.com/?utm_source=github&utm_medium=n8n-nodes-cleanedweb). It lets you run CleanedWeb's maintained REST APIs from n8n workflows and AI agents.
+**Scrapers break whenever a site changes its pages.** CleanedWeb is a catalog of maintained REST APIs
+for public websites (listings, products, jobs, articles, profiles): you call an API and get structured
+records with known fields. When a site changes, CleanedWeb rebuilds its API.
 
-CleanedWeb turns public website collections into maintained REST APIs that return structured records. 5,000 records are free once, then credit is prepaid from $1 per 1,000 records. A run is charged per record delivered.
+This is an n8n community node for [CleanedWeb](https://cleanedweb.com/?utm_source=github&utm_medium=n8n-nodes-cleanedweb).
+
+- Run a catalog API from a workflow and get one n8n item per record.
+- Browse the catalog and read an API's contract without a key.
+- Read, page through or abort runs; run your own private APIs.
+- Works as a tool for n8n AI agents. Verified for n8n Cloud.
+
+5,000 records are free once, then credit is prepaid from $1 per 1,000 records. A run is charged per record delivered.
 
 [n8n](https://n8n.io/) is a [fair-code licensed](https://docs.n8n.io/sustainable-use-license/) workflow automation platform.
 
