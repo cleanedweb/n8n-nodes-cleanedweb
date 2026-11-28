@@ -133,7 +133,7 @@ Import these from n8n's **Import from File**:
 | File | What it shows |
 | --- | --- |
 | [`examples/catalog-list-and-contract.json`](examples/catalog-list-and-contract.json) | List APIs, then read each one's contract. Needs no API key. |
-| [`examples/run-catalog-api-daily.json`](examples/run-catalog-api-daily.json) | Schedule, run the GitHub Topics Repositories API (25 records), keep two fields. |
+| [`examples/run-catalog-api-daily.json`](examples/run-catalog-api-daily.json) | Schedule, run the [GitHub Topics Repositories API](https://cleanedweb.com/catalog/github-topics-repositories-api/?utm_source=github&utm_medium=n8n-nodes-cleanedweb) (25 records), keep two fields. |
 | [`examples/recover-a-run.json`](examples/recover-a-run.json) | Start without waiting, wait, then read the run's items. |
 
 Replace the credential placeholder after import. The run examples use real runs that are charged per record.
@@ -149,6 +149,17 @@ npm run dev       # n8n with the node linked (needs Docker or Podman)
 ```
 
 The unit tests in `test/` cover request building, idempotency and retry behavior, `Retry-After` polling, result acceptance and pagination. No test sends a request to CleanedWeb.
+
+## Popular catalog APIs
+
+- [Steam Most Played Games API](https://cleanedweb.com/catalog/steam-most-played-games-api/?utm_source=github&utm_medium=n8n-nodes-cleanedweb): top Steam games by current players
+- [Steam Game Reviews API](https://cleanedweb.com/catalog/steam-game-reviews-api/?utm_source=github&utm_medium=n8n-nodes-cleanedweb): reviews of a game with playtime and votes
+- [GitHub Topic Repositories API](https://cleanedweb.com/catalog/github-topics-repositories-api/?utm_source=github&utm_medium=n8n-nodes-cleanedweb): public repositories under a topic
+- [Y Combinator Startup Jobs API](https://cleanedweb.com/catalog/y-combinator-startup-jobs-api/?utm_source=github&utm_medium=n8n-nodes-cleanedweb): startup jobs with batch and salary range
+- [Craigslist Job Listings API](https://cleanedweb.com/catalog/craigslist-job-listings-api/?utm_source=github&utm_medium=n8n-nodes-cleanedweb): local job posts by city and keyword
+- [Reddit Subreddit Posts API](https://cleanedweb.com/catalog/reddit-subreddit-posts-api/?utm_source=github&utm_medium=n8n-nodes-cleanedweb): posts of a public subreddit
+- [Docker Hub Images API](https://cleanedweb.com/catalog/docker-hub-images-api/?utm_source=github&utm_medium=n8n-nodes-cleanedweb): image search with pulls and stars
+- [Browse the whole catalog](https://cleanedweb.com/catalog/?utm_source=github&utm_medium=n8n-nodes-cleanedweb)
 
 ## Resources
 
