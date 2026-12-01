@@ -21,8 +21,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # package.json engines is >=20.15; 22 and 24 are the current LTS lines.
-        node-version: [20, 22, 24]
+        # 22 and 24 are the current LTS lines. The dev toolchain (n8n-node-cli, release-it) needs Node 22 or
+        # newer, so Node 20, which package.json engines still allows at runtime, cannot install it.
+        node-version: [22, 24]
 
     steps:
       - uses: actions/checkout@v7
@@ -32,6 +33,10 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
           cache: 'npm'
+
+      - name: Use the npm that wrote the lockfile
+        # Node 22 ships npm 10, whose `npm ci` rejects this npm 11 lockfile.
+        run: 'npm install -g npm@11'
 
       - name: Install dependencies
         run: 'npm ci'
