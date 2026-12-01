@@ -6,6 +6,11 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Requires Node.js 22 or newer (`engines.node`): the dev toolchain (`@n8n/node-cli`, `release-it`) no longer installs on Node 20.
+- Dev toolchain: `@n8n/node-cli` 1.4, ESLint 10, Prettier 3.10, TypeScript 6.0. No change to the published code.
+
 ## [0.1.1] - 2026-11-21
 
 ### Changed

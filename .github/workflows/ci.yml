@@ -21,8 +21,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 22 and 24 are the current LTS lines. The dev toolchain (n8n-node-cli, release-it) needs Node 22 or
-        # newer, so Node 20, which package.json engines still allows at runtime, cannot install it.
+        # 22 and 24 are the current LTS lines. package.json engines requires Node 22 or newer because the dev
+        # toolchain (n8n-node-cli, release-it) does not install on Node 20.
         node-version: [22, 24]
 
     steps:

@@ -122,7 +122,7 @@ n8n's Schedule Trigger is the scheduler; see CleanedWeb's guides to [scheduled r
 
 ## Compatibility
 
-- Requires Node.js 20.15 or newer and an n8n version that supports `n8nNodesApiVersion` 1 (the `n8n-workflow` peer dependency is not pinned).
+- Requires Node.js 22 or newer and an n8n version that supports `n8nNodesApiVersion` 1 (the `n8n-workflow` peer dependency is not pinned).
 - The node was loaded and its no-key operations executed on n8n 2.48.6 (see `CHANGELOG.md`). The paid run operations are covered by unit tests with mocked helpers; they have not yet been run live.
 - The package has no runtime dependencies.
 
