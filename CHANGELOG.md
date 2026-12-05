@@ -6,6 +6,13 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Run > Get Changes: reads `GET /v1/runs/{run_id}/changes` (what is new, changed or removed since the previous finished run of the same request, or an Against Run ID) with Fields and Change Types, one n8n item per event. A run with no events (including the first, baseline run) outputs no items; the Full Response output returns `baseline`, `counts`, `removed_checked` and `removed_note`.
+- Only Changes option (with Only Changes: Fields and Only Changes: Change Types) on Run Catalog Endpoint and Run Source: after the run ends, the node emits that run's change events instead of its records.
+- Hints for the 409 codes `run_not_finished`, `identity_unknown` and `identity_changed`.
+- Example workflow `examples/price-drops-and-new-listings.json`.
+
 ### Changed
 
 - Requires Node.js 22 or newer (`engines.node`): the dev toolchain (`@n8n/node-cli`, `release-it`) no longer installs on Node 20.

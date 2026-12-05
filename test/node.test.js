@@ -23,7 +23,7 @@ test('node description: resources, operations, tool use, credential only where a
 	assert.deepEqual(resource.options.map((o) => o.value), ['catalog', 'privateApi', 'run']);
 	const operations = (r) => props.find((p) => p.name === 'operation' && p.displayOptions.show.resource[0] === r).options.map((o) => o.value);
 	assert.deepEqual(operations('catalog'), ['getContract', 'list']);
-	assert.deepEqual(operations('run'), ['abort', 'get', 'getItems', 'runCatalog']);
+	assert.deepEqual(operations('run'), ['abort', 'get', 'getChanges', 'getItems', 'runCatalog']);
 	assert.deepEqual(operations('privateApi'), ['runSource']);
 	const [cred] = node.description.credentials;
 	assert.equal(cred.name, 'cleanedWebApi');
@@ -102,4 +102,31 @@ test('execute: Get Run through the node', async () => {
 	const ctx = makeCtx({ params: { resource: 'run', operation: 'get', runId: 'r1' }, broker: [fullResponse(200, { run_id: 'r1', status: 'finished' })] });
 	const [out] = await node.execute.call(ctx);
 	assert.equal(out[0].json.status, 'finished');
+});
+
+test('execute: Get Changes through the node emits one item per event and none when there are none', async () => {
+	const events = [{ type: 'new', key: 'k1' }, { type: 'changed', key: 'k2' }];
+	const ctx = makeCtx({
+		items: [{ json: {} }, { json: {} }],
+		params: { resource: 'run', operation: 'getChanges', runId: 'r1', changeTypes: ['new'], options: {} },
+		broker: [fullResponse(200, { events, baseline: false }), fullResponse(200, { events: [], baseline: true })],
+	});
+	const [out] = await node.execute.call(ctx);
+	assert.deepEqual(out.map((o) => [o.json.key, o.pairedItem.item]), [['k1', 0], ['k2', 0]]);
+});
+
+test('Get Changes and Only Changes fields exist, shown only where they apply', () => {
+	const forOp = (name) => props.find((p) => p.name === name && p.displayOptions?.show?.operation?.includes('getChanges'));
+	assert.equal(forOp('againstRunId').default, '');
+	assert.equal(forOp('changeFields').type, 'string');
+	const types = forOp('changeTypes');
+	assert.equal(types.type, 'multiOptions');
+	assert.deepEqual(types.options.map((o) => o.value), ['changed', 'new', 'removed']);
+	assert.ok(forOp('runId'));
+	for (const operation of ['runCatalog']) {
+		const options = props.find((p) => p.name === 'options' && p.displayOptions?.show?.operation?.includes(operation));
+		const names = options.options.map((o) => o.name);
+		for (const name of ['onlyChanges', 'changesFields', 'changesTypes']) assert.ok(names.includes(name), name);
+		assert.equal(options.options.find((o) => o.name === 'onlyChanges').default, false);
+	}
 });

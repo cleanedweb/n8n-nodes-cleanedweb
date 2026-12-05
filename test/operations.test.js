@@ -356,3 +356,162 @@ test('Get API Contract reads the live contract, with an optional pinned major', 
 	assert.equal(ctx.calls.catalog[0].url, `https://app.cleanedweb.com/api/catalog/apis/${API}/endpoints/${EP}/contract`);
 	assert.deepEqual(ctx.calls.catalog[0].qs, { version: 1 });
 });
+
+// ---------------------------------------------------------------------------
+// Changes
+// ---------------------------------------------------------------------------
+
+const AGAINST = 'b'.repeat(32);
+const changesBody = (events, extra = {}) => ({
+	run_id: RUN,
+	against: AGAINST,
+	baseline: false,
+	removed_checked: true,
+	removed_note: null,
+	counts: { new: events.filter((e) => e.type === 'new').length, changed: events.filter((e) => e.type === 'changed').length, removed: 0 },
+	events,
+	...extra,
+});
+const newEvent = { type: 'new', key: 'k1', title: 'Flat 1', url: 'https://x.test/1', summary: 'New: Flat 1', record: { price: 100 } };
+const changedEvent = {
+	type: 'changed',
+	key: 'k2',
+	title: 'Flat 2',
+	url: 'https://x.test/2',
+	summary: 'price 200 -> 180',
+	changes: [{ field: 'price', before: 200, after: 180 }],
+	record: { price: 180 },
+};
+
+test('Get Changes sends only what is set and returns one item per event', async () => {
+	const ctx = makeCtx({
+		params: { runId: RUN, againstRunId: AGAINST, changeFields: ' price, status,price ', changeTypes: ['new', 'changed'], options: {} },
+		broker: [fullResponse(200, changesBody([newEvent, changedEvent]))],
+	});
+	const out = await ops.getRunChanges(ctx, 2);
+	assert.deepEqual(out.map((o) => o.json), [newEvent, changedEvent]);
+	assert.deepEqual(out.map((o) => o.pairedItem), [{ item: 2 }, { item: 2 }]);
+	const call = ctx.calls.broker[0];
+	assert.equal(call.method, 'GET');
+	assert.equal(call.url, `https://api.cleanedweb.com/v1/runs/${RUN}/changes`);
+	assert.deepEqual(call.qs, { against: AGAINST, fields: 'price,status', on: 'new,changed' });
+});
+
+test('Get Changes with nothing set sends no query', async () => {
+	const ctx = makeCtx({
+		params: { runId: RUN, againstRunId: '', changeFields: '', changeTypes: [], options: {} },
+		broker: [fullResponse(200, changesBody([]))],
+	});
+	await ops.getRunChanges(ctx, 0);
+	assert.deepEqual(ctx.calls.broker[0].qs, {});
+});
+
+test('Get Changes returns no items for a baseline run or when nothing changed', async () => {
+	const baseline = makeCtx({
+		params: { runId: RUN, options: {} },
+		broker: [fullResponse(200, changesBody([], { baseline: true, against: null }))],
+	});
+	assert.deepEqual(await ops.getRunChanges(baseline, 0), []);
+	const quiet = makeCtx({ params: { runId: RUN, options: {} }, broker: [fullResponse(200, changesBody([]))] });
+	assert.deepEqual(await ops.getRunChanges(quiet, 0), []);
+});
+
+test('Get Changes in Full Response mode returns the whole answer in one item', async () => {
+	const body = changesBody([], { baseline: true, against: null });
+	const ctx = makeCtx({ params: { runId: RUN, options: { outputMode: 'full' } }, broker: [fullResponse(200, body)] });
+	const out = await ops.getRunChanges(ctx, 0);
+	assert.equal(out.length, 1);
+	assert.deepEqual(out[0].json, body);
+});
+
+test('Get Changes rejects an unknown change type before any request', async () => {
+	const ctx = makeCtx({ params: { runId: RUN, changeTypes: ['new', 'gone'], options: {} } });
+	await assert.rejects(ops.getRunChanges(ctx, 0), (error) => {
+		assert.ok(error instanceof gf.CleanedWebUsageError);
+		assert.match(error.message, /gone/);
+		return true;
+	});
+	assert.equal(ctx.calls.broker.length, 0);
+});
+
+test('Get Changes needs a run ID', async () => {
+	const ctx = makeCtx({ params: { runId: '  ', options: {} } });
+	await assert.rejects(ops.getRunChanges(ctx, 0), gf.CleanedWebUsageError);
+});
+
+for (const code of ['run_not_finished', 'identity_unknown', 'identity_changed']) {
+	test(`Get Changes turns a 409 ${code} into a BrokerError with a hint`, async () => {
+		const ctx = makeCtx({
+			params: { runId: RUN, options: {} },
+			broker: [fullResponse(409, { detail: { code, message: 'nope' } })],
+		});
+		await assert.rejects(ops.getRunChanges(ctx, 0), (error) => {
+			assert.ok(error instanceof gf.BrokerError);
+			assert.equal(error.statusCode, 409);
+			assert.equal(error.code, code);
+			assert.ok(error.description && error.description.length > 20);
+			return true;
+		});
+	});
+}
+
+test('Only Changes runs, then reads /changes for that run and emits events instead of records', async () => {
+	const ctx = makeCtx({
+		params: catalogParams({ options: { onlyChanges: true, changesFields: 'price', changesTypes: ['new', 'changed'] } }),
+		broker: [fullResponse(200, finalBody([{ title: 'a' }])), fullResponse(200, changesBody([newEvent, changedEvent]))],
+	});
+	const out = await ops.startRun(ctx, 1, 'catalog', makeDeps().deps);
+	assert.deepEqual(out.map((o) => o.json), [newEvent, changedEvent]);
+	assert.deepEqual(ctx.calls.broker.map((c) => c.method), ['POST', 'GET']);
+	assert.equal(ctx.calls.broker[1].url, `https://api.cleanedweb.com/v1/runs/${RUN}/changes`);
+	assert.deepEqual(ctx.calls.broker[1].qs, { fields: 'price', on: 'new,changed' });
+});
+
+test('Only Changes after a polled 202 reads the changes of the run that ended', async () => {
+	const ctx = makeCtx({
+		params: catalogParams({ options: { onlyChanges: true } }),
+		broker: [
+			fullResponse(202, runObject(), { 'retry-after': '2' }),
+			fullResponse(200, finalBody([{ title: 'a' }])),
+			fullResponse(200, changesBody([], { baseline: true, against: null })),
+		],
+	});
+	const out = await ops.startRun(ctx, 0, 'catalog', makeDeps().deps);
+	assert.deepEqual(out, [], 'a baseline run emits nothing');
+	assert.equal(ctx.calls.broker[2].url, `https://api.cleanedweb.com/v1/runs/${RUN}/changes`);
+});
+
+test('Only Changes with Full Response output returns the changes answer in one item', async () => {
+	const body = changesBody([newEvent]);
+	const ctx = makeCtx({
+		params: catalogParams({ options: { onlyChanges: true, outputMode: 'full' } }),
+		broker: [fullResponse(200, finalBody([])), fullResponse(200, body)],
+	});
+	const out = await ops.startRun(ctx, 0, 'catalog', makeDeps().deps);
+	assert.deepEqual(out.map((o) => o.json), [body]);
+});
+
+test('Only Changes does not read changes of a result that fails the acceptance check', async () => {
+	const ctx = makeCtx({
+		params: catalogParams({ options: { onlyChanges: true } }),
+		broker: [fullResponse(200, finalBody([], { status: 'partial' }))],
+	});
+	await assert.rejects(ops.startRun(ctx, 0, 'catalog', makeDeps().deps), gf.ResultNotAcceptedError);
+	assert.equal(ctx.calls.broker.length, 1);
+});
+
+test('Only Changes needs Wait for Result and sends no request without it', async () => {
+	const ctx = makeCtx({ params: catalogParams({ waitForResult: false, options: { onlyChanges: true } }) });
+	await assert.rejects(ops.startRun(ctx, 0, 'catalog', makeDeps().deps), gf.CleanedWebUsageError);
+	assert.equal(ctx.calls.broker.length, 0);
+});
+
+test('Only Changes off leaves the run output as records and makes no changes request', async () => {
+	const ctx = makeCtx({
+		params: catalogParams({ options: { changesFields: 'price' } }),
+		broker: [fullResponse(200, finalBody([{ title: 'a' }]))],
+	});
+	const out = await ops.startRun(ctx, 0, 'catalog', makeDeps().deps);
+	assert.deepEqual(out.map((o) => o.json), [{ title: 'a' }]);
+	assert.equal(ctx.calls.broker.length, 1);
+});

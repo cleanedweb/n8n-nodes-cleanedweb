@@ -7,6 +7,8 @@ import {
 	CleanedWebUsageError,
 	defaultDeps,
 	executeRun,
+	extractRunId,
+	fetchRunChanges,
 	fetchRunItems,
 	getCatalogContract,
 	isRecord,
@@ -87,6 +89,21 @@ export function outcomeToItems(
 }
 
 /**
+ * Turn a changes response into n8n items: one item per event, with the event as it came. A run
+ * with no events (a baseline run, or nothing changed) gives no items, so the path after the node
+ * does not run; "Full Response" gives the whole answer in one item instead.
+ */
+export function changesToItems(
+	response: IDataObject,
+	outputMode: string,
+	itemIndex: number,
+): INodeExecutionData[] {
+	if (outputMode === 'full') return [paired(response, itemIndex)];
+	const events = Array.isArray(response.events) ? (response.events as IDataObject[]) : [];
+	return pairedAll(events, itemIndex);
+}
+
+/**
  * Run Catalog Endpoint (kind "catalog") and Run Source (kind "source"): send one run with a saved
  * Idempotency Key, optionally wait for it, and return one item per record.
  */
@@ -102,6 +119,13 @@ export async function startRun(
 	const waitForResult = ctx.getNodeParameter('waitForResult', i, true) as boolean;
 	const idempotencyKey = validateIdempotencyKey(ctx.getNodeParameter('idempotencyKey', i, ''));
 	const nulls = options.nulls === true;
+	const onlyChanges = options.onlyChanges === true;
+	if (onlyChanges && !waitForResult) {
+		throw new CleanedWebUsageError(
+			'Only Changes needs Wait for Result',
+			'Changes are read from a finished run. Turn Wait for Result on, or read the run later with Run > Get Changes.',
+		);
+	}
 	const expectedVersion =
 		kind === 'source'
 			? String(ctx.getNodeParameter('expectedVersion', i, '') ?? '').trim() || undefined
@@ -163,7 +187,34 @@ export async function startRun(
 	if (outcome.finished && options.failOnUnaccepted !== false) {
 		assertAccepted(outcome.body, expectedVersion);
 	}
+	if (onlyChanges && outcome.finished) {
+		const runId = outcome.runId ?? extractRunId(outcome.body);
+		if (!runId) {
+			throw new CleanedWebUsageError(
+				'The run answered without a run ID, so its changes cannot be read',
+				'Read them later with Run > Get Changes and the run ID.',
+			);
+		}
+		const changes = await fetchRunChanges(ctx, runId, {
+			fields: options.changesFields,
+			types: options.changesTypes,
+		});
+		return changesToItems(changes, String(options.outputMode ?? 'records'), i);
+	}
 	return outcomeToItems(outcome, String(options.outputMode ?? 'records'), i);
+}
+
+export async function getRunChanges(
+	ctx: IExecuteFunctions,
+	i: number,
+): Promise<INodeExecutionData[]> {
+	const options = ctx.getNodeParameter('options', i, {}) as IDataObject;
+	const changes = await fetchRunChanges(ctx, requiredString(ctx, 'runId', i), {
+		against: ctx.getNodeParameter('againstRunId', i, ''),
+		fields: ctx.getNodeParameter('changeFields', i, ''),
+		types: ctx.getNodeParameter('changeTypes', i, []),
+	});
+	return changesToItems(changes, String(options.outputMode ?? 'events'), i);
 }
 
 export async function getRun(ctx: IExecuteFunctions, i: number): Promise<INodeExecutionData[]> {

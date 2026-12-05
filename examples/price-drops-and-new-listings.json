@@ -1,0 +1,90 @@
+{
+  "name": "CleanedWeb - email only new listings and price changes every morning",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": { "interval": [{ "field": "days", "daysInterval": 1, "triggerAtHour": 7 }] }
+      },
+      "id": "7d2b9a31-5c68-4e0f-9a24-2c8d0e4f1001",
+      "name": "Every morning",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "resource": "run",
+        "operation": "runCatalog",
+        "apiId": "REPLACE_WITH_YOUR_PROPERTY_LISTINGS_API_ID",
+        "endpointId": "REPLACE_WITH_ITS_ENDPOINT_ID",
+        "input": "{\n  \"city\": \"Lisbon\"\n}",
+        "noMaxItems": true,
+        "waitForResult": true,
+        "idempotencyKey": "={{ $execution.id }}-{{ $runIndex }}-{{ $itemIndex }}",
+        "options": {
+          "version": 1,
+          "onlyChanges": true,
+          "changesFields": "price",
+          "changesTypes": ["new", "changed"]
+        }
+      },
+      "id": "7d2b9a31-5c68-4e0f-9a24-2c8d0e4f1002",
+      "name": "Run listings API, only changes",
+      "type": "n8n-nodes-cleanedweb.cleanedWeb",
+      "typeVersion": 1,
+      "position": [240, 0],
+      "credentials": {
+        "cleanedWebApi": { "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID", "name": "CleanedWeb API" }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.type === 'new' || $json.changes.some(c => c.field === 'price' && c.after < c.before) }}",
+              "rightValue": "",
+              "operator": { "type": "boolean", "operation": "true", "singleValue": true }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7d2b9a31-5c68-4e0f-9a24-2c8d0e4f1003",
+      "name": "New or price dropped",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [480, 0]
+    },
+    {
+      "parameters": {
+        "fromEmail": "alerts@example.com",
+        "toEmail": "you@example.com",
+        "subject": "={{ $json.type === 'new' ? 'New listing' : 'Price drop' }}: {{ $json.title }}",
+        "emailFormat": "text",
+        "text": "={{ $json.summary }}\n{{ $json.url }}",
+        "options": {}
+      },
+      "id": "7d2b9a31-5c68-4e0f-9a24-2c8d0e4f1004",
+      "name": "Email each change",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [720, -80],
+      "credentials": {
+        "smtp": { "id": "REPLACE_WITH_YOUR_SMTP_CREDENTIAL_ID", "name": "SMTP" }
+      }
+    }
+  ],
+  "connections": {
+    "Every morning": { "main": [[{ "node": "Run listings API, only changes", "type": "main", "index": 0 }]] },
+    "Run listings API, only changes": { "main": [[{ "node": "New or price dropped", "type": "main", "index": 0 }]] },
+    "New or price dropped": { "main": [[{ "node": "Email each change", "type": "main", "index": 0 }], []] }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "tags": []
+}

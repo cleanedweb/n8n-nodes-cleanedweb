@@ -1,4 +1,4 @@
-import type { INodeProperties } from 'n8n-workflow';
+import type { INodeProperties, INodePropertyOptions } from 'n8n-workflow';
 
 import { IDEMPOTENCY_KEY_DEFAULT } from '../constants';
 import { endpointPickers } from './CatalogDescription';
@@ -27,6 +27,13 @@ export const runOperations: INodeProperties[] = [
 				action: 'Get a run',
 			},
 			{
+				name: 'Get Changes',
+				value: 'getChanges',
+				description:
+					'Read what is new, changed or removed in a finished run since the previous run of the same request, one n8n item per change',
+				action: 'Get the changes of a run',
+			},
+			{
 				name: 'Get Items',
 				value: 'getItems',
 				description: 'Read the records a run has committed so far, one n8n item per record',
@@ -41,6 +48,12 @@ export const runOperations: INodeProperties[] = [
 		],
 		default: 'runCatalog',
 	},
+];
+
+const changeTypeOptions: INodePropertyOptions[] = [
+	{ name: 'Changed', value: 'changed', description: 'A record already seen whose watched fields differ' },
+	{ name: 'New', value: 'new', description: 'A record not in the previous run' },
+	{ name: 'Removed', value: 'removed', description: 'A record in the previous run that is gone' },
 ];
 
 const runIdField = (operations: string[]): INodeProperties => ({
@@ -86,6 +99,32 @@ export function runStartFields(
 			type: 'boolean',
 			default: false,
 			description: 'Whether to send every published field, with absent values as null',
+		},
+		{
+			displayName: 'Only Changes',
+			name: 'onlyChanges',
+			type: 'boolean',
+			default: false,
+			description:
+				'Whether to return what is new, changed or removed since your previous finished run of the same request, one item per change, instead of the records. The first run only sets the baseline and returns nothing. Needs Wait for Result.',
+		},
+		{
+			displayName: 'Only Changes: Change Types',
+			name: 'changesTypes',
+			type: 'multiOptions',
+			options: changeTypeOptions,
+			default: [],
+			description:
+				'Which kinds of change to return when Only Changes is on. Leave empty for the server default.',
+		},
+		{
+			displayName: 'Only Changes: Fields',
+			name: 'changesFields',
+			type: 'string',
+			default: '',
+			placeholder: 'e.g. price,status',
+			description:
+				'Comma-separated record fields that count as a change when Only Changes is on, for example price to hear only about price changes. Leave empty to watch every field.',
 		},
 		{
 			displayName: 'Max Wait (Seconds)',
@@ -231,7 +270,67 @@ export const runFields: INodeProperties[] = [
 	...endpointPickers({ ...show, operation: ['runCatalog'] }),
 	...runStartFields({ ...show, operation: ['runCatalog'] }, 'catalog'),
 	// Get / Get Items / Abort
-	runIdField(['get', 'getItems', 'abort']),
+	runIdField(['get', 'getItems', 'getChanges', 'abort']),
+	// Get Changes
+	{
+		displayName: 'Against Run ID',
+		name: 'againstRunId',
+		type: 'string',
+		default: '',
+		placeholder: 'e.g. 3f0c2a9e5b7d4c1a8e6f0b2d4a6c8e10',
+		displayOptions: { show: { ...show, operation: ['getChanges'] } },
+		description:
+			'An earlier run of the same API to compare with. Leave empty to compare with your previous finished run of the same request.',
+	},
+	{
+		displayName: 'Fields',
+		name: 'changeFields',
+		type: 'string',
+		default: '',
+		placeholder: 'e.g. price,status',
+		displayOptions: { show: { ...show, operation: ['getChanges'] } },
+		description:
+			'Comma-separated record fields that count as a change, for example price to hear only about price changes. Leave empty to watch every field.',
+	},
+	{
+		displayName: 'Change Types',
+		name: 'changeTypes',
+		type: 'multiOptions',
+		options: changeTypeOptions,
+		default: [],
+		displayOptions: { show: { ...show, operation: ['getChanges'] } },
+		description: 'Which kinds of change to return. Leave empty for the server default.',
+	},
+	{
+		displayName: 'Options',
+		name: 'options',
+		type: 'collection',
+		placeholder: 'Add Option',
+		default: {},
+		displayOptions: { show: { ...show, operation: ['getChanges'] } },
+		options: [
+			{
+				displayName: 'Output',
+				name: 'outputMode',
+				type: 'options',
+				options: [
+					{
+						name: 'One Item per Change',
+						value: 'events',
+						description:
+							'One n8n item per event. A run with no events (including the first run) returns no items.',
+					},
+					{
+						name: 'Full Response',
+						value: 'full',
+						description:
+							'One item with baseline, counts, removed_checked, removed_note and events',
+					},
+				],
+				default: 'events',
+			},
+		],
+	},
 	// Get Items
 	{
 		displayName: 'Return All',

@@ -27,6 +27,7 @@ import {
 	abortRun,
 	getApiContract,
 	getRun,
+	getRunChanges,
 	getRunItems,
 	listApis,
 	startRun,
@@ -169,6 +170,8 @@ export class CleanedWeb implements INodeType {
 					result = await startRun(this, i, 'catalog');
 				} else if (resource === 'run' && operation === 'get') {
 					result = await getRun(this, i);
+				} else if (resource === 'run' && operation === 'getChanges') {
+					result = await getRunChanges(this, i);
 				} else if (resource === 'run' && operation === 'getItems') {
 					result = await getRunItems(this, i);
 				} else if (resource === 'run' && operation === 'abort') {

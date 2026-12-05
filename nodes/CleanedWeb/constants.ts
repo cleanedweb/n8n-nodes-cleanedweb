@@ -31,3 +31,6 @@ export const FAILED_RUN_MARKERS = ['run_failed', 'failed_run_replayed'];
 /** Bounded retry of an identical (same key) request after an unsure failure. */
 export const UNSURE_RETRY_ATTEMPTS = 3;
 export const UNSURE_RETRY_BASE_MS = 2000;
+
+/** Event types of `GET /v1/runs/{run_id}/changes` (its `on` parameter). */
+export const CHANGE_TYPES = ['new', 'changed', 'removed'] as const;

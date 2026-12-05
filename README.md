@@ -50,6 +50,7 @@ Then restart n8n.
 | Run | Run Catalog Endpoint | Runs a catalog API endpoint and returns its records, one n8n item per record. | `run` scope |
 | Run | Get | Reads a run: status, stop reason, progress, units charged. | `run` or `results` scope |
 | Run | Get Items | Reads the records a run has committed so far (also while it is running), following the cursor. | `run` or `results` scope |
+| Run | Get Changes | Reads what is new, changed or removed in a finished run since the previous run of the same request (or an **Against Run ID**), one n8n item per change. | `run` or `results` scope |
 | Run | Abort | Stops a run. Records committed so far stay readable and charged. | `run` scope |
 | Private API | Run Source | Runs one of your own private APIs (`POST /v1/sources/{source_id}/run`) and returns its records. | `run` scope with access to the source |
 
@@ -106,6 +107,7 @@ Choose **Output > Full Response** to get one item with `records`, `summary`, `me
 | --- | --- |
 | Major Version | Pin the API to a major (`version`) so a newer major cannot change your results. Pin one in production. |
 | Fields | Comma-separated output fields to return. |
+| Only Changes | Return what is new, changed or removed since your previous finished run of the same request, one item per change, instead of the records. Needs **Wait for Result**; see [Only what changed](#only-what-changed). Refine it with **Only Changes: Fields** and **Only Changes: Change Types**. |
 | Include Null Fields | Send every published field, with absent values as `null`. |
 | Run Timeout (Seconds) | The run's own time budget, 60-86400, default 10800. Changing it, `Input` or `Max Items` creates a new request identity. |
 | Wait per Request (Seconds) | How long each start request waits before answering `202`, 0-86400, default 90. Not part of the request identity. |
@@ -115,6 +117,17 @@ Notes:
 
 - **Include Null Fields** is applied to the first answer and to `Get Items`; the catalog result route does not take it, so a run that needed polling returns the records as that route delivers them.
 - Reading a result never collects the website again and never charges again.
+
+### Only what changed
+
+For a workflow that runs every morning and should act only on what is new or different, use **Run > Get Changes** with a run ID, or turn on the **Only Changes** option of a run operation (it runs, waits, then reads the changes of that run). The node calls `GET /v1/runs/{run_id}/changes`, which compares the run with your previous finished run of the same request, or with **Against Run ID**, matching records by the API's identity.
+
+- **Fields**: comma-separated record fields that count as "changed", for example `price`. Empty watches every field.
+- **Change Types**: New, Changed, Removed. Empty uses the server default.
+- Output: one n8n item per event (`type`, `key`, `title`, `url`, `summary`, `changes` with `field`/`before`/`after` for a change, and the full `record`), so an IF or Email node after it works per change. Choose **Output > Full Response** for one item with `baseline`, `counts`, `removed_checked` and `removed_note` as well.
+- **No events means no items.** The first run of a request is a baseline (`baseline: true`) and returns nothing, and so does a run where nothing changed, so the nodes after it do not run. To keep an item flowing anyway, switch on n8n's **Always Output Data** setting on the node, or use Full Response.
+- Removed events are only reliable when `removed_checked` is true; read `removed_note` in the Full Response when you rely on them.
+- Failures: `409 run_not_finished`, `identity_unknown` (the API publishes no record identity) and `identity_changed` (the runs cannot be compared) fail the node with a hint; `422` means a bad Fields, Change Types or Against value.
 
 ### Scheduling and storage
 
@@ -134,6 +147,7 @@ Import these from n8n's **Import from File**:
 | --- | --- |
 | [`examples/catalog-list-and-contract.json`](examples/catalog-list-and-contract.json) | List APIs, then read each one's contract. Needs no API key. |
 | [`examples/run-catalog-api-daily.json`](examples/run-catalog-api-daily.json) | Schedule, run the [GitHub Topics Repositories API](https://cleanedweb.com/catalog/github-topics-repositories-api/?utm_source=github&utm_medium=n8n-nodes-cleanedweb) (25 records), keep two fields. |
+| [`examples/price-drops-and-new-listings.json`](examples/price-drops-and-new-listings.json) | Every morning, run an API with **Only Changes** (new listings and price changes), then email each change. |
 | [`examples/recover-a-run.json`](examples/recover-a-run.json) | Start without waiting, wait, then read the run's items. |
 
 Replace the credential placeholder after import. The run examples use real runs that are charged per record.

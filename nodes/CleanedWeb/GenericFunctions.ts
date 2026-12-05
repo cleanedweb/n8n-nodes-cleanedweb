@@ -11,6 +11,7 @@ import {
 	CATALOG_MAX_PAGES,
 	CATALOG_ORIGIN,
 	CATALOG_PAGE_SIZE,
+	CHANGE_TYPES,
 	CREDENTIAL_NAME,
 	DEFAULT_RUN_ORIGIN,
 	DEFAULT_WAIT_SECONDS,
@@ -313,6 +314,12 @@ const HINTS: Record<string, string> = {
 	runs_unavailable: 'The run store could not answer. Retry later with the same key.',
 	source_input_invalid:
 		'An input value is not accepted by the API. Check the input against the API contract.',
+	run_not_finished:
+		'Changes are read from a finished run. Wait for the run to end (Run > Get shows its status), then read them again.',
+	identity_unknown:
+		'The API publishes no record identity, so records cannot be matched between runs and no changes can be computed for it.',
+	identity_changed:
+		'The API changed how it identifies records between these two runs, so they cannot be compared. Run again to start a new baseline, or compare against a newer run.',
 };
 
 function statusHint(status: number): string | undefined {
@@ -734,4 +741,65 @@ export async function fetchRunItems(
 		cursor = nextCursor;
 	}
 	return options.returnAll ? out : out.slice(0, options.limit ?? 50);
+}
+
+// ---------------------------------------------------------------------------
+// Changes (GET /v1/runs/{run_id}/changes)
+// ---------------------------------------------------------------------------
+
+/** Change types as a clean list: an array or a comma-separated string; unknown names are rejected. */
+export function parseChangeTypes(value: unknown): string[] | undefined {
+	const raw = Array.isArray(value) ? value : typeof value === 'string' ? value.split(',') : [];
+	const names = raw
+		.map((name) => String(name).trim().toLowerCase())
+		.filter((name) => name !== '');
+	if (names.length === 0) return undefined;
+	const allowed: readonly string[] = CHANGE_TYPES;
+	const bad = names.filter((name) => !allowed.includes(name));
+	if (bad.length > 0) {
+		throw new CleanedWebUsageError(
+			`Change Types has an unknown value: ${bad.join(', ')}`,
+			`Use ${CHANGE_TYPES.join(', ')}.`,
+		);
+	}
+	return [...new Set(names)];
+}
+
+export interface ChangesQueryInput {
+	/** An earlier run of the same API; unset compares with the previous finished run. */
+	against?: unknown;
+	/** Record field paths watched for "changed"; unset watches every field. */
+	fields?: unknown;
+	/** new, changed, removed; unset or empty lets the server choose. */
+	types?: unknown;
+}
+
+/** Query string of the changes route. Only what the caller set is sent. */
+export function buildChangesQuery(init: ChangesQueryInput): IDataObject {
+	const qs: IDataObject = {};
+	const against = typeof init.against === 'string' ? init.against.trim() : '';
+	if (against) qs.against = against;
+	const fields = parseFields(init.fields);
+	if (fields) qs.fields = fields.join(',');
+	const types = parseChangeTypes(init.types);
+	if (types) qs.on = types.join(',');
+	return qs;
+}
+
+/**
+ * Read `/v1/runs/{run_id}/changes`: what is new, changed or removed since the previous finished
+ * run of the same request (or `against`). The first run of a request is a baseline with no events.
+ */
+export async function fetchRunChanges(
+	ctx: IExecuteFunctions,
+	runId: string,
+	query: ChangesQueryInput,
+): Promise<IDataObject> {
+	const response = await brokerRequest(ctx, {
+		method: 'GET',
+		path: `/v1/runs/${encodeURIComponent(runId)}/changes`,
+		qs: buildChangesQuery(query),
+		timeoutMs: 120_000,
+	});
+	return response.body;
 }
