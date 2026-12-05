@@ -6,6 +6,8 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-05
+
 ### Added
 
 - Run > Get Changes: reads `GET /v1/runs/{run_id}/changes` (what is new, changed or removed since the previous finished run of the same request, or an Against Run ID) with Fields and Change Types, one n8n item per event. A run with no events (including the first, baseline run) outputs no items; the Full Response output returns `baseline`, `counts`, `removed_checked` and `removed_note`.
