@@ -6,6 +6,9 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- README: the example catalog link now points to the live Craigslist Listings API (the Craigslist Job Listings API was withdrawn).
 ## [0.2.0] - 2026-12-05
 
 ### Added
